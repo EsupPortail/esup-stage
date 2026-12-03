@@ -79,3 +79,5 @@ Pour les modèles d'avenant déjà personnalisés (#285), remplacer dans le temp
 
 === Corrections
 - Corriger la gestion des jours fériés en cas d'interruption de stage.
+- Correction des doublons de brouillon de convention (#716, #742).
+- Champ « Activité principale » saisissable aussi depuis l'onglet établissement d'accueil de la convention (#753).

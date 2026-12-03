@@ -177,16 +177,67 @@ export class TableComponent implements OnInit, AfterContentInit, OnDestroy {
   private applyListFilter(id: string, q: string) {
     const filter = this.filters.find((f: any) => f.id === id);
     const all = filter?.options ?? [];
+    const keyId = filter?.keyId ?? 'id';
+    const selected = this.filterValues[id]?.value;
+    const isSelected = (o: any) => Array.isArray(selected)
+      && selected.some((v: any) => this.compareFilterOptionValue(o?.[keyId], v));
     if (!q || q.trim() === '') {
-      this.filteredListOptions[id] = all.slice();
+      // Catalogues longs (ex. étapes) : n'afficher les options qu'après saisie,
+      // tout en gardant les valeurs déjà sélectionnées pour l'affichage mat-select.
+      this.filteredListOptions[id] = filter?.requireSearch
+        ? all.filter((o: any) => isSelected(o))
+        : all.slice();
       return;
     }
     const keyLib = filter?.keyLibelle ?? 'libelle';
     const nq = this.norm(q);
-    this.filteredListOptions[id] = all.filter((o: any) =>
-      this.norm(o?.[keyLib]).includes(nq)
-    );
+    const searchAlsoCode = !!filter?.searchAlsoCode;
+    this.filteredListOptions[id] = all.filter((o: any) => {
+      if (isSelected(o)) {
+        return true;
+      }
+      if (this.norm(o?.[keyLib]).includes(nq)) {
+        return true;
+      }
+      if (!searchAlsoCode) {
+        return false;
+      }
+      const code = o?.id?.code ?? o?.code;
+      const version = o?.id?.codeVersionEtape ?? o?.codeVersionEtape;
+      const codeHaystack = [code, version].filter((v) => v != null && v !== '').join('-');
+      return this.norm(codeHaystack).includes(nq) || this.norm(code).includes(nq);
+    });
   }
+
+  /**
+   * Compare les valeurs de mat-select (scalaires ou ids composites EtapeId / UfrId).
+   * Public pour le template [compareWith].
+   */
+  compareFilterOptionValue = (a: any, b: any): boolean => {
+    if (a === b) {
+      return true;
+    }
+    if (a == null || b == null) {
+      return false;
+    }
+    if (typeof a !== 'object' || typeof b !== 'object') {
+      return a === b;
+    }
+    if ('code' in a || 'code' in b) {
+      const codeOk = a.code === b.code;
+      const univA = a.codeUniversite;
+      const univB = b.codeUniversite;
+      const univOk = univA === undefined || univB === undefined || univA === univB;
+      const versionA = a.codeVersionEtape;
+      const versionB = b.codeVersionEtape;
+      const versionOk = versionA === undefined || versionB === undefined || versionA === versionB;
+      return codeOk && univOk && versionOk;
+    }
+    if ('id' in a && 'id' in b) {
+      return a.id === b.id;
+    }
+    return JSON.stringify(a) === JSON.stringify(b);
+  };
 
   getPaginated(): void {
     this.service.getPaginated(this.page, this.pageSize, this.sortColumn, this.sortOrder, JSON.stringify(this.filterValuesToSend)).subscribe((results: any) => {
@@ -370,6 +421,45 @@ export class TableComponent implements OnInit, AfterContentInit, OnDestroy {
     });
     if (index > -1) {
       this.filterValues[filter.id].value.splice(index, 1);
+      this.filterChanged.next(this.filterValues);
+    }
+  }
+
+  /**
+   * Options sélectionnées d'un filtre list (ids → objets) pour l'affichage chips du trigger.
+   */
+  getSelectedListOptions(filter: any): any[] {
+    const selected = this.filterValues[filter?.id]?.value;
+    if (!Array.isArray(selected) || selected.length === 0) {
+      return [];
+    }
+    const keyId = filter?.keyId ?? 'id';
+    const keyLib = filter?.keyLibelle ?? 'libelle';
+    const all = filter?.options ?? [];
+    return selected.map((v: any) => {
+      const found = all.find((o: any) => this.compareFilterOptionValue(o?.[keyId], v));
+      if (found) {
+        return found;
+      }
+      // Fallback si l'option n'est plus dans le catalogue
+      return { [keyId]: v, [keyLib]: typeof v === 'object' ? (v.code || JSON.stringify(v)) : String(v) };
+    });
+  }
+
+  /** Retire une valeur d'un mat-select list via la croix du chip (sans ouvrir le panel). */
+  removeListValue(filter: any, option: any): void {
+    const keyId = filter?.keyId ?? 'id';
+    const val = option?.[keyId] ?? option;
+    const arr = this.filterValues[filter.id]?.value;
+    if (!Array.isArray(arr)) {
+      return;
+    }
+    const index = arr.findIndex((v: any) => this.compareFilterOptionValue(v, val));
+    if (index > -1) {
+      const next = arr.slice();
+      next.splice(index, 1);
+      this.filterValues[filter.id].value = next;
+      this.applyListFilter(filter.id, this.listFilterCtrls[filter.id]?.value || '');
       this.filterChanged.next(this.filterValues);
     }
   }
