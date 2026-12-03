@@ -1,21 +1,7 @@
 == Version stable
-https://github.com/EsupPortail/esup-stage/releases/tag/3.2.8[Esup-Stage v3.2.8]
+https://github.com/EsupPortail/esup-stage/releases/tag/3.2.9[Esup-Stage v3.2.9]
 
 Pour les modèles d'avenant déjà personnalisés (#285), remplacer dans le template les variables du contact initial (`${contact.nom}`, `${contact.prenom}`, `${contact.tel}`, `${contact.mail}`) par `${avenant.contact}`, `${avenant.contact.tel}` et `${avenant.contact.mail}` (écran de personnalisation des conventions).
-
-== ESUP-Stage v3.2.9 (À venir)
-=== Nouveautés
-- N/A
-
-=== Améliorations
-- Multi-sélection searchable du filtre Étape sur le tableau de bord.
-
-=== Corrections
-- Liste légère des templates pour l'onglet Personnalisation du centre de gestion (#757).
-- Masquage du droit « Validation » inutilisé sur les organismes et contacts (#776).
-- Accès à la convention pour un utilisateur cumulant les rôles Gestionnaire et Enseignant (#778).
-- Champ « Activité principale » saisissable aussi depuis l'onglet établissement d'accueil de la convention (#753).
-- Correction des doublons de brouillon de convention (#716, #742).
 
 == ESUP-Stage v3.3.0 (À venir)
 === Nouveautés
@@ -50,7 +36,7 @@ Pour les modèles d'avenant déjà personnalisés (#285), remplacer dans le temp
 
 == ESUP-Stage v3.4.0 (À venir)
 === Nouveautés
-- Ajout d'une liste déroulante dans le filtre Etape du tableau de bord.
+- Ajout d'une liste déroulante dans le filtre Étape du tableau de bord.
 - Ajout du numéro de l’avenant dans l’intitulé du fichier.
 - Déplacement possible d'une VET d’un centre de gestion à un autre.
 - Création d'une table de nomenclature pour la gestion des CPAM.
@@ -58,8 +44,14 @@ Pour les modèles d'avenant déjà personnalisés (#285), remplacer dans le temp
 
 === Améliorations
 - Utilisation de l’attribut target possible dans le contenu modifiable de l'application.
-- Mise à jour les informations personnelles de l’étudiant à partir d’Apogée.
+- Mise à jour des informations personnelles de l’étudiant à partir d’Apogée.
 - Détection de l'absence de mail pour empêcher la création d'un étudiant en tant qu'utilisateur (#223).
+- Pouvoir ajouter des blocs et les renommer (existants et ajoutés).
+- Pouvoir modifier / supprimer les questions et les réponses déjà présentes.
+- Pouvoir ajouter les éléments de réponse lorsqu’une question est ajoutée.
+- Pouvoir paramétrer les réponses.
+- Visualiser les questions-réponses ajoutées dans le centre de gestion (pas dans l’onglet Évaluation de l’étudiant).
+- Choisir entre un paramétrage centre de gestion et un paramétrage central pour l’onglet Évaluation des stages.
 
 === Corrections
 - N/A
