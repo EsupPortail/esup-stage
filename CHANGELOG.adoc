@@ -41,17 +41,17 @@ Pour les modèles d'avenant déjà personnalisés (#285), remplacer dans le temp
 - Déplacement possible d'une VET d’un centre de gestion à un autre.
 - Création d'une table de nomenclature pour la gestion des CPAM.
 - Usage des X-API-Key de ESUP-Signature (#197).
+- Évaluation des stages : pouvoir ajouter des blocs et les renommer (existants et ajoutés).
+- Évaluation des stages : pouvoir ajouter les éléments de réponse lorsqu’une question est ajoutée.
+- Évaluation des stages : pouvoir paramétrer les réponses.
+- Évaluation des stages : choisir entre un paramétrage centre de gestion et un paramétrage central pour l’onglet Évaluation des stages.
 
 === Améliorations
 - Utilisation de l’attribut target possible dans le contenu modifiable de l'application.
 - Mise à jour des informations personnelles de l’étudiant à partir d’Apogée.
 - Détection de l'absence de mail pour empêcher la création d'un étudiant en tant qu'utilisateur (#223).
-- Pouvoir ajouter des blocs et les renommer (existants et ajoutés).
-- Pouvoir modifier / supprimer les questions et les réponses déjà présentes.
-- Pouvoir ajouter les éléments de réponse lorsqu’une question est ajoutée.
-- Pouvoir paramétrer les réponses.
-- Visualiser les questions-réponses ajoutées dans le centre de gestion (pas dans l’onglet Évaluation de l’étudiant).
-- Choisir entre un paramétrage centre de gestion et un paramétrage central pour l’onglet Évaluation des stages.
+- Évaluation des stages : pouvoir modifier / supprimer les questions et les réponses déjà présentes.
+- Évaluation des stages : visualiser les questions-réponses ajoutées dans le centre de gestion (pas dans l’onglet Évaluation de l’étudiant).
 
 === Corrections
 - N/A
