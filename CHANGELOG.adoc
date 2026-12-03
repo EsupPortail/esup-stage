@@ -1,8 +1,6 @@
 == Version stable
 https://github.com/EsupPortail/esup-stage/releases/tag/3.2.9[Esup-Stage v3.2.9]
 
-Pour les modèles d'avenant déjà personnalisés (#285), remplacer dans le template les variables du contact initial (`${contact.nom}`, `${contact.prenom}`, `${contact.tel}`, `${contact.mail}`) par `${avenant.contact}`, `${avenant.contact.tel}` et `${avenant.contact.mail}` (écran de personnalisation des conventions).
-
 == ESUP-Stage v3.3.0 (À venir)
 === Nouveautés
 - Ajout d'un paramètre autorisant l'impression d'un avenant sous conditions (#293).
