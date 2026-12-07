@@ -16,8 +16,8 @@ public class WebMcvConfiguration implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        registry.addResourceHandler("/theme.css")
-                .addResourceLocations("classpath:/static/");
+        // /theme.css est servi dynamiquement par ThemeCSSController (évite conflit
+        // avec un resource handler pointant vers classpath:/static/theme.css).
 
         registry.addResourceHandler("/frontend/**")
                 .addResourceLocations("classpath:/frontend/browser/");

@@ -339,7 +339,14 @@ Démarrage :
 
 Bravo, l'installation est terminée ! Vous pouvez y accéder sur `http://localhost:8080/esup-stage` si vous avez déployé `esup-stage.war`, ou sur `http://localhost:8080/` si vous avez déployé `ROOT.war`
 
-Lancement direct du `war` (ne pas utiliser : en cours de debug) `java -jar /opt/estage/target/esup-stage-<version>.war`
+Lancement direct du `war` (Tomcat embarqué Spring Boot), sans déploiement dans un Tomcat externe :
+
+[source,shell]
+----
+java -jar /opt/estage/target/esup-stage-<version>.war
+----
+
+L'application écoute alors sur le port configuré (8080 par défaut). Le déploiement classique sous Tomcat (renommage en `ROOT.war` ou `esup-stage.war`) reste inchangé.
 
 Dans le cas de l'utilisation d'un proxy (apache proxypass par exemple) il est conseillé d'utiliser le protocole AJP.
 

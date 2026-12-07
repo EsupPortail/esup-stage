@@ -166,6 +166,36 @@ class ImpressionServiceTest {
         verify(questionSupplementaireJpaRepository, never()).findByFicheEvaluation(anyInt());
     }
 
+    @Test
+    void resolveProjectFontsDirExtraitLesPolicesHorsClasspath() {
+        String fontsDir = impressionService.resolveProjectFontsDir();
+
+        assertThat(fontsDir).isNotBlank();
+        assertThat(new java.io.File(fontsDir, "arial.ttf")).exists().isFile();
+        assertThat(fontsDir).doesNotContain("!"); // pas une URL nested jar:...!
+        // second appel : cache
+        assertThat(impressionService.resolveProjectFontsDir()).isEqualTo(fontsDir);
+    }
+
+    @Test
+    void generatePDFUtiliseApplicationTempEtPolicesFilesystem() {
+        ImpressionService realService = new ImpressionService();
+        ReflectionTestUtils.setField(realService, "filenameSanitizerService", new FilenameSanitizerService());
+
+        String fontsDir = realService.resolveProjectFontsDir();
+        String html = "<html><head><style>"
+                + "@font-face{font-family:Arial; src: url(\"" + fontsDir + "arial.ttf\");}"
+                + "</style></head><body style=\"font-family:Arial\">PDF WAR safe</body></html>";
+
+        ByteArrayOutputStream ou = new ByteArrayOutputStream();
+        assertThatCode(() -> realService.generatePDF(html, "../evil name.pdf", null, ou, false))
+                .doesNotThrowAnyException();
+
+        // PDF réel (signature %PDF) et taille compatible avec chargement de police
+        assertThat(ou.toByteArray()).startsWith("%PDF".getBytes(StandardCharsets.UTF_8));
+        assertThat(ou.size()).isGreaterThan(5_000);
+    }
+
     private TemplateConvention templateConvention() {
         TemplateConvention templateConvention = new TemplateConvention();
         templateConvention.setId(1);

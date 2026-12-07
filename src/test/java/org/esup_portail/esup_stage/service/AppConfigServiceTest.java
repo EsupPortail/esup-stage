@@ -114,6 +114,33 @@ class AppConfigServiceTest {
     }
 
     @Test
+    void getThemeCssConstruitLeCssDynamiqueSansEcrireSurLeClasspath() throws Exception {
+        when(appConfigJpaRepository.findByCode(AppConfigCodeEnum.THEME))
+                .thenReturn(config("{\"primaryColor\":\"#abcdef\",\"fontFamily\":\"Arial\"}"));
+
+        String css = service.getThemeCss();
+
+        assertThat(css).contains(":root {");
+        assertThat(css).contains("--primaryColor: #abcdef;");
+        assertThat(css).contains("--fontFamily: Arial;");
+        // second appel : cache mémoire, pas de réécriture fichier classpath
+        assertThat(service.getThemeCss()).isEqualTo(css);
+    }
+
+    @Test
+    void updateThemeRafraichitLeCssEnMemoire() throws Exception {
+        when(appConfigJpaRepository.findByCode(AppConfigCodeEnum.THEME))
+                .thenReturn(config("{\"primaryColor\":\"#111111\"}"));
+        service.updateTheme();
+        assertThat(service.getThemeCss()).contains("--primaryColor: #111111;");
+
+        when(appConfigJpaRepository.findByCode(AppConfigCodeEnum.THEME))
+                .thenReturn(config("{\"primaryColor\":\"#222222\"}"));
+        service.updateTheme();
+        assertThat(service.getThemeCss()).contains("--primaryColor: #222222;");
+    }
+
+    @Test
     void configSignatureEstDeserialisee() {
         when(appConfigJpaRepository.findByCode(AppConfigCodeEnum.SIGNATURE)).thenReturn(null);
         assertThat(service.getConfigSignature()).isNotNull();
