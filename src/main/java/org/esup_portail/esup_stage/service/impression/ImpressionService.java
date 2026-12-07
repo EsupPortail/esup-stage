@@ -28,6 +28,7 @@ import org.esup_portail.esup_stage.service.AppConfigService;
 import org.esup_portail.esup_stage.service.ConventionService;
 import org.esup_portail.esup_stage.service.impression.context.ImpressionContext;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.system.ApplicationTemp;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.view.freemarker.FreeMarkerConfigurer;
@@ -40,6 +41,11 @@ import java.util.*;
 @Service
 public class ImpressionService {
     private static final Logger logger = LogManager.getLogger(ImpressionService.class);
+
+    private static final String CLASSPATH_FONTS_DIR = "/static/fonts/";
+
+    /** Répertoire filesystem des polices (extrait depuis le classpath si besoin). */
+    private volatile String projectFontsDir;
 
     @Autowired
     TemplateConventionJpaRepository templateConventionJpaRepository;
@@ -145,9 +151,9 @@ public class ImpressionService {
     }
 
     public void generatePDF(String texte, String filename, ImageData imageData, ByteArrayOutputStream ou, boolean isEvaluation) {
-        String tempFilePath = this.getClass().getResource("/templates").getPath();
+        File tempFilePath = new ApplicationTemp().getDir("templates");
         String safeFilename = filenameSanitizerService.sanitize(filename);
-        String tempFile = tempFilePath + "temp_" + safeFilename;
+        File tempFile = new File(tempFilePath, "temp_" + safeFilename);
         FileOutputStream fop = null;
         Date dateGeneration = new Date();
         try {
@@ -169,11 +175,10 @@ public class ImpressionService {
         } finally {
             try {
                 if (fop != null) {
-                    File file = new File(tempFile);
                     fop.close();
-                    boolean deleted = file.delete();
+                    boolean deleted = tempFile.delete();
                     if (!deleted) {
-                        logger.warn("Le fichier temporaire {} n'a pas pu être supprimé.",tempFile);
+                        logger.warn("Le fichier temporaire {} n'a pas pu être supprimé.", tempFile);
                     }
                 }
             } catch (IOException e) {
@@ -304,7 +309,7 @@ public class ImpressionService {
         }
 
         String htmlTexte = getDefaultText("/templates/template_style.html");
-        htmlTexte = htmlTexte.replace("__project_fonts_dir__", Objects.requireNonNull(this.getClass().getResource("/static/fonts/")).getPath());
+        htmlTexte = htmlTexte.replace("__project_fonts_dir__", resolveProjectFontsDir());
 
         if (isRecap) {
             htmlTexte += getDefaultText("/templates/template_recapitulatif.html");
@@ -525,9 +530,9 @@ public class ImpressionService {
      * Génère un PDF avec uniquement la première page
      */
     private void generatePreviewPDFFirstPage(String texte, String filename, ImageData imageData, ByteArrayOutputStream ou) {
-        String tempFilePath = this.getClass().getResource("/templates").getPath();
+        File tempFilePath = new ApplicationTemp().getDir("templates");
         String safeFilename = filenameSanitizerService.sanitize(filename);
-        String tempFile = tempFilePath + "temp_" + safeFilename;
+        File tempFile = new File(tempFilePath, "temp_" + safeFilename);
         FileOutputStream fop = null;
         Date dateGeneration = new Date();
 
@@ -562,9 +567,8 @@ public class ImpressionService {
                 if (fop != null) {
                     fop.close();
                 }
-                File tempFileObj = new File(tempFile);
-                if (tempFileObj.exists()) {
-                    boolean deleted = tempFileObj.delete();
+                if (tempFile.exists()) {
+                    boolean deleted = tempFile.delete();
                     if (!deleted) {
                         logger.warn("Le fichier temporaire {} n'a pas pu être supprimé.", tempFile);
                     }
@@ -675,7 +679,7 @@ public class ImpressionService {
 
     private String getHtmlText(String texte) {
         String htmlTexte = getDefaultText("/templates/template_style.html");
-        htmlTexte = htmlTexte.replace("__project_fonts_dir__", Objects.requireNonNull(this.getClass().getResource("/static/fonts/")).getPath());
+        htmlTexte = htmlTexte.replace("__project_fonts_dir__", resolveProjectFontsDir());
 
         htmlTexte += texte;
 
@@ -683,5 +687,57 @@ public class ImpressionService {
         htmlTexte = htmlTexte.replace("</figure>", "</div>");
 
         return htmlTexte;
+    }
+
+    /**
+     * iText ne résout pas le protocole {@code classpath:} ({@code MalformedURLException}).
+     * On extrait donc les polices classpath vers {@link ApplicationTemp} (compatible WAR
+     * explosé Tomcat et {@code java -jar} / WAR non explosé).
+     */
+    String resolveProjectFontsDir() {
+        String cached = projectFontsDir;
+        if (cached != null) {
+            return cached;
+        }
+        synchronized (this) {
+            if (projectFontsDir != null) {
+                return projectFontsDir;
+            }
+            try {
+                File fontsDir = new ApplicationTemp().getDir("fonts");
+                try (InputStream listingProbe = this.getClass().getResourceAsStream(CLASSPATH_FONTS_DIR + "arial.ttf")) {
+                    if (listingProbe == null) {
+                        throw new IllegalStateException("Polices introuvables dans le classpath: " + CLASSPATH_FONTS_DIR);
+                    }
+                }
+                String[] fontFiles = {
+                        "arial.ttf", "arialbd.ttf", "arialbi.ttf", "ariali.ttf",
+                        "cour.ttf", "courbd.ttf", "courbi.ttf", "couri.ttf",
+                        "georgia.ttf", "georgiab.ttf", "georgiai.ttf", "georgiaz.ttf",
+                        "lsi.ttf", "lsib.ttf", "lsibi.ttf", "lsii.ttf",
+                        "tahoma.ttf", "tahomabd.ttf", "tahomabi.ttf", "tahomai.ttf",
+                        "trebuc.ttf", "trebucbd.ttf", "trebucbi.ttf", "trebucit.ttf",
+                        "verdana.ttf", "verdanab.ttf", "verdanai.ttf", "verdanaz.ttf"
+                };
+                for (String fontFile : fontFiles) {
+                    File dest = new File(fontsDir, fontFile);
+                    if (dest.exists() && dest.length() > 0) {
+                        continue;
+                    }
+                    try (InputStream in = this.getClass().getResourceAsStream(CLASSPATH_FONTS_DIR + fontFile)) {
+                        if (in == null) {
+                            logger.warn("Police classpath absente: {}{}", CLASSPATH_FONTS_DIR, fontFile);
+                            continue;
+                        }
+                        Files.copy(in, dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
+                projectFontsDir = fontsDir.getAbsolutePath() + File.separator;
+                return projectFontsDir;
+            } catch (IOException e) {
+                logger.error("Impossible d'extraire les polices vers ApplicationTemp", e);
+                throw new AppException(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur technique");
+            }
+        }
     }
 }
