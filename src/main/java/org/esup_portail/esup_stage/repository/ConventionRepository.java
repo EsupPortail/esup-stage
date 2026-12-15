@@ -34,7 +34,12 @@ public class ConventionRepository extends PaginationRepository<Convention> {
     @Override
     protected void addSpecificParameter(String key, JsonNode parameter, List<String> clauses) {
         if (key.equals("centreGestion.personnels")) {
-            clauses.add("personnel.uidPersonnel = :" + key.replace(".", ""));
+            // Rattachement au personnel du centre sans tenir compte de la casse (valeurs déjà en minuscules)
+            if (getIdentifiantsPersonnel(parameter).isEmpty()) {
+                clauses.add("1 = 0");
+            } else {
+                clauses.add("LOWER(personnel.uidPersonnel) IN :" + key.replace(".", ""));
+            }
         }
         if (key.equals("enseignant.uidEnseignant")) {
             clauses.add("c.enseignant.uidEnseignant = :" + key.replace(".", ""));
@@ -154,7 +159,10 @@ public class ConventionRepository extends PaginationRepository<Convention> {
     @Override
     protected void setSpecificParameterValue(String key, JsonNode parameter, Query query) {
         if (key.equals("centreGestion.personnels")) {
-            query.setParameter(key.replace(".", ""), getJsonTextValue(parameter));
+            List<String> identifiants = getIdentifiantsPersonnel(parameter);
+            if (!identifiants.isEmpty()) {
+                query.setParameter(key.replace(".", ""), identifiants);
+            }
         }
         if (key.equals("enseignant.uidEnseignant")) {
             query.setParameter(key.replace(".", ""), getJsonTextValue(parameter));
@@ -198,6 +206,36 @@ public class ConventionRepository extends PaginationRepository<Convention> {
         }
         if (key.equals("stageTermine")) {
             query.setParameter("stageTermine", getJsonBooleanValue(parameter));
+        }
+    }
+
+    /**
+     * Identifiants de rattachement au personnel, normalisés en minuscules.
+     * Accepte un tableau (filtre injecté par le serveur) comme une valeur texte simple.
+     */
+    private List<String> getIdentifiantsPersonnel(JsonNode parameter) {
+        JsonNode value = parameter.get("value");
+        List<String> identifiants = new ArrayList<>();
+        if (value == null || value.isNull()) {
+            return identifiants;
+        }
+        if (value.isArray()) {
+            for (JsonNode item : value) {
+                addIdentifiant(identifiants, item);
+            }
+        } else {
+            addIdentifiant(identifiants, value);
+        }
+        return identifiants;
+    }
+
+    private void addIdentifiant(List<String> identifiants, JsonNode item) {
+        if (item == null || item.isNull()) {
+            return;
+        }
+        String identifiant = item.asText();
+        if (!identifiant.isBlank()) {
+            identifiants.add(identifiant.toLowerCase());
         }
     }
 

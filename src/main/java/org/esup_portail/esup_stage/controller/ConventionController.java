@@ -21,6 +21,7 @@ import org.esup_portail.esup_stage.service.ConventionService;
 import org.esup_portail.esup_stage.service.MailerService;
 import org.esup_portail.esup_stage.service.impression.ImpressionService;
 import org.esup_portail.esup_stage.service.signature.SignatureService;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -165,7 +166,7 @@ public class  ConventionController {
         List<String> annees;
         if (!UtilisateurHelper.isRole(utilisateur, Role.ADM)) {
             if (UtilisateurHelper.isRole(utilisateur, Role.RESP_GES) || UtilisateurHelper.isRole(utilisateur, Role.GES)) {
-                annees = conventionJpaRepository.getGestionnaireAnnees(utilisateur.getUid());
+                annees = conventionJpaRepository.getGestionnaireAnnees(UtilisateurHelper.getIdentifiantsPersonnel(utilisateur));
             } else if (UtilisateurHelper.isRole(utilisateur, Role.ENS)) {
                 annees = conventionJpaRepository.getEnseignantAnnees(utilisateur.getUid());
             } else if (UtilisateurHelper.isRole(utilisateur, Role.ETU)) {
@@ -303,7 +304,7 @@ public class  ConventionController {
         // Récupération des conventions en attente de validation, pédagogique pour les enseignants, administrative pour les gestionnaires.
         // Aligné sur le filtre liste : GES/RESP_GES prime sur ENS en cas de cumul de rôles.
         if (!UtilisateurHelper.isRole(utilisateur, Role.ADM) && (UtilisateurHelper.isRole(utilisateur, Role.RESP_GES) || UtilisateurHelper.isRole(utilisateur, Role.GES))) {
-            conventions = conventionJpaRepository.getConventionEnAttenteGestionnaire(appConfigService.getAnneeUnivLibelle(annee), utilisateur.getUid());
+            conventions = conventionJpaRepository.getConventionEnAttenteGestionnaire(appConfigService.getAnneeUnivLibelle(annee), UtilisateurHelper.getIdentifiantsPersonnel(utilisateur));
         } else if (UtilisateurHelper.isRole(utilisateur, Role.ENS)) {
             conventions = conventionJpaRepository.getConventionEnAttenteEnseignant(appConfigService.getAnneeUnivLibelle(annee), utilisateur.getUid());
             isEnseignant = true;
@@ -929,25 +930,28 @@ public class  ConventionController {
         Utilisateur utilisateur = ServiceContext.getUtilisateur();
         if (!UtilisateurHelper.isRole(utilisateur, Role.ADM)) {
             JSONObject jsonFilters = new JSONObject(filters);
-            Map<String, Object> currentUser = new HashMap<>();
-            currentUser.put("type", "text");
-            currentUser.put("value", utilisateur.getUid());
-            currentUser.put("specific", true);
             if (UtilisateurHelper.isRole(utilisateur, Role.RESP_GES) || UtilisateurHelper.isRole(utilisateur, Role.GES)) {
-                Map<String, Object> ges = new HashMap<>();
-                ges.put("type", "text");
-                ges.put("value", utilisateur.getLogin());
-                ges.put("specific", true);
-                jsonFilters.put("centreGestion.personnels", ges);
+                // Même règle que les autres écrans : rattachement au personnel du centre par l'uid
+                // (repli sur le login s'il n'est pas renseigné), sans tenir compte de la casse.
+                jsonFilters.put("centreGestion.personnels",
+                        filtreSpecifique(new JSONArray(UtilisateurHelper.getIdentifiantsPersonnel(utilisateur))));
             } else if (UtilisateurHelper.isRole(utilisateur, Role.ENS)) {
-                jsonFilters.put("enseignant.uidEnseignant", currentUser);
+                jsonFilters.put("enseignant.uidEnseignant", filtreSpecifique(utilisateur.getUid()));
             } else if (UtilisateurHelper.isRole(utilisateur, Role.ETU)) {
-                jsonFilters.put("etudiant.identEtudiant", currentUser);
+                jsonFilters.put("etudiant.identEtudiant", filtreSpecifique(utilisateur.getUid()));
             }
 
             filters = jsonFilters.toString();
         }
         return filters;
+    }
+
+    private JSONObject filtreSpecifique(Object valeur) {
+        JSONObject filtre = new JSONObject();
+        filtre.put("type", "text");
+        filtre.put("value", valeur == null ? JSONObject.NULL : valeur);
+        filtre.put("specific", true);
+        return filtre;
     }
 
     @GetMapping("/{id}/download-signed-doc")

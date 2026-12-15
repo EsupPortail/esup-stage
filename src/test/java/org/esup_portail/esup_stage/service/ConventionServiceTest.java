@@ -123,6 +123,35 @@ class ConventionServiceTest {
     }
 
     @Test
+    void unGestionnaireDontLoginEtUidDifferentVoitLesConventionsDeSonCentre() {
+        // Cas établissement : le personnel du centre porte l'uid, alors que le login de connexion diffère
+        Convention convention = conventionAvecEnseignantEtCentre("ensRef", "dupont");
+        Utilisateur gestionnaire = utilisateurAvecLoginEtUid("ddupont01", "dupont", Role.GES);
+
+        assertThatCode(() -> conventionService.canViewEditConvention(convention, gestionnaire))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void leRattachementAuPersonnelIgnoreLaCasse() {
+        Convention convention = conventionAvecEnseignantEtCentre("ensRef", "DUPONT");
+        Utilisateur gestionnaire = utilisateurAvecLoginEtUid("ddupont01", "dupont", Role.GES);
+
+        assertThatCode(() -> conventionService.canViewEditConvention(convention, gestionnaire))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void unGestionnaireAbsentDuPersonnelNeVoitPasLesConventionsDuCentre() {
+        Convention convention = conventionAvecEnseignantEtCentre("ensRef", "autrePersonnel");
+        Utilisateur gestionnaire = utilisateurAvecLoginEtUid("ddupont01", "dupont", Role.GES);
+
+        assertThatThrownBy(() -> conventionService.canViewEditConvention(convention, gestionnaire))
+                .isInstanceOf(AppException.class)
+                .satisfies(e -> assertThat(((AppException) e).getHttpStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
     void isEnseignantSansGestionnaireDetecteLeCumul() {
         assertThat(conventionService.isEnseignantSansGestionnaire(utilisateur("ens1", Role.ENS))).isTrue();
         assertThat(conventionService.isEnseignantSansGestionnaire(utilisateur("ges1", Role.GES))).isFalse();
@@ -140,6 +169,12 @@ class ConventionServiceTest {
             role.setCode(code);
             return role;
         }).toList());
+        return utilisateur;
+    }
+
+    private Utilisateur utilisateurAvecLoginEtUid(String login, String uid, String... roleCodes) {
+        Utilisateur utilisateur = utilisateur(uid, roleCodes);
+        utilisateur.setLogin(login);
         return utilisateur;
     }
 
