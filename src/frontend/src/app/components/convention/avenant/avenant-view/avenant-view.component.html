@@ -209,13 +209,14 @@
 
 <div class="row mt-3">
   <div class="col-sm-12 text-center">
-    <span style="margin-right: 5px;" *ngIf="signatureEnabled && avenant.validationAvenant && !isEtudiant()" (confirm)="controleSignatureElectronique()" [confirmMessage]="'ALERTE_SIGNATURE'|contenu">
-      <button class="valid-button" mat-button mat-flat-button>Envoi pour signature électronique</button>
+    <span style="margin-right: 5px;" *ngIf="signatureEnabled && avenant.validationAvenant && !isEtudiant()" (confirm)="controleSignatureElectronique()" [confirmMessage]="avenant.dateEnvoiSignature ? 'Ce document a déjà été envoyé en signature, voulez-vous continuer ?' : ('ALERTE_SIGNATURE'|contenu)">
+      <button class="valid-button" mat-button mat-flat-button *ngIf="!avenant.dateEnvoiSignature">Envoi pour signature électronique</button>
+      <button class="accent-button" mat-button mat-flat-button *ngIf="!!avenant.dateEnvoiSignature">⚠️Écraser l'envoi précédent et renvoyer en signature électronique</button>
     </span>
     <span style="margin-right: 5px;">
       <button class="valid-button" mat-flat-button type="button" (click)="printAvenant()">Imprimer l'avenant</button>
     </span>
-    <span *ngIf="isGestionnaire() && !avenant.documentId" (confirm)="cancelValidation()" [confirmMessage]="'Êtes-vous sûr de vouloir annuler la validation de cette avenant ?'">
+    <span *ngIf="isGestionnaire() && !avenant.allSignedDateSetted" (confirm)="cancelValidation()" [confirmMessage]="'Êtes-vous sûr de vouloir annuler la validation de cette avenant ?'">
       <button class="cancel-button" mat-flat-button type="button">Annuler la validation</button>
     </span>
   </div>

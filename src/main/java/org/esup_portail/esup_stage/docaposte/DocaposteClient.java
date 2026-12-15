@@ -136,7 +136,8 @@ public class DocaposteClient extends WebServiceGatewaySupport {
         String label = "conventions";
         String documentId = convention.getDocumentId();
         if (avenant != null) {
-            filename = "Avenant_" + avenant.getId() + "_" + avenant.getConvention().getEtudiant().getPrenom() + "_" + avenant.getConvention().getEtudiant().getNom();
+            // Même règle de nommage que pour une convention : un horodatage par envoi
+            filename = "Avenant_" + avenant.getId() + "_" + avenant.getConvention().getEtudiant().getPrenom() + "_" + avenant.getConvention().getEtudiant().getNom() + "_" + new SimpleDateFormat("ddMMyyyy_HHmmss").format(new Date());
             label = "avenants";
             documentId = avenant.getDocumentId();
         }
@@ -175,46 +176,9 @@ public class DocaposteClient extends WebServiceGatewaySupport {
                 throw e;
             }
         }
-        if (documentId != null) {
-            // Que fait-on si un précédent envoi a déjà été fait avant ?
-            String previousDocumentId = avenant != null ? avenant.getDocumentId() : convention.getDocumentId();
-            if (previousDocumentId != null) {
-                // remet à 0 les informations de signature
-                if(avenant!=null){
-                    avenant.setDateActualisationSignature(null);
-                    avenant.setDateSignatureEtudiant(null);
-                    avenant.setDateDepotEtudiant(null);
-                    avenant.setDateSignatureEnseignant(null);
-                    avenant.setDateDepotEnseignant(null);
-                    avenant.setDateSignatureTuteur(null);
-                    avenant.setDateDepotTuteur(null);
-                    avenant.setDateSignatureSignataire(null);
-                    avenant.setDateDepotSignataire(null);
-                    avenant.setDateSignatureViseur(null);
-                    avenant.setDateDepotViseur(null);
-                }else{
-                    convention.setDateActualisationSignature(null);
-                    convention.setDateSignatureEtudiant(null);
-                    convention.setDateDepotEtudiant(null);
-                    convention.setDateSignatureEnseignant(null);
-                    convention.setDateDepotEnseignant(null);
-                    convention.setDateSignatureTuteur(null);
-                    convention.setDateDepotTuteur(null);
-                    convention.setDateSignatureSignataire(null);
-                    convention.setDateDepotSignataire(null);
-                    convention.setDateSignatureViseur(null);
-                    convention.setDateDepotViseur(null);
-                }
-            }
-        }
-        if (avenant != null) {
-            avenant.setDateEnvoiSignature(new Date());
-            avenant.setDocumentId(documentId);
-            avenantJpaRepository.saveAndFlush(avenant);
-        } else {
-            convention.setDateEnvoiSignature(new Date());
-            convention.setDocumentId(documentId);
-            conventionJpaRepository.saveAndFlush(convention);
+        if (documentId == null || documentId.isBlank()) {
+            // Sans identifiant de document, l'envoi n'a pas abouti : le document ne doit pas être marqué comme envoyé
+            throw new AppException(HttpStatus.INTERNAL_SERVER_ERROR, "L'application de signature n'a pas retourné d'identifiant de document : l'envoi en signature n'a pas abouti");
         }
 
         logger.debug("Envoi à Docaposte :");
@@ -244,12 +208,62 @@ public class DocaposteClient extends WebServiceGatewaySupport {
 
             logger.debug(" - OTP XML :\n{}", otpData);
         }
-        if(documentId!=null){
-            if(avenant!=null)
-                logger.info("Avenant de la convention {} envoyé à Docaposte avec le documentId : {}", convention.getId() , documentId);
-            else
-                logger.info("Document de la convention {} envoyé à Docaposte avec le documentId : {}", convention.getId() , documentId);
+
+        // Toutes les étapes de l'envoi ont réussi : le document peut être marqué comme envoyé.
+        // En cas d'échec plus haut, l'exception remonte et rien n'est enregistré (l'envoi reste à refaire).
+        if (avenant != null) {
+            resetSignatureInfos(avenant);
+            avenant.setDateEnvoiSignature(new Date());
+            avenant.setDocumentId(documentId);
+            avenantJpaRepository.saveAndFlush(avenant);
+            logger.info("Avenant de la convention {} envoyé à Docaposte avec le documentId : {}", convention.getId(), documentId);
+        } else {
+            resetSignatureInfos(convention);
+            convention.setDateEnvoiSignature(new Date());
+            convention.setDocumentId(documentId);
+            conventionJpaRepository.saveAndFlush(convention);
+            logger.info("Document de la convention {} envoyé à Docaposte avec le documentId : {}", convention.getId(), documentId);
         }
+    }
+
+    /**
+     * Remet à zéro les informations de signature d'un renvoi : le document renvoyé n'est plus signé.
+     */
+    private void resetSignatureInfos(Avenant avenant) {
+        if (avenant.getDocumentId() == null) {
+            return;
+        }
+        avenant.setDateActualisationSignature(null);
+        avenant.setDateSignatureEtudiant(null);
+        avenant.setDateDepotEtudiant(null);
+        avenant.setDateSignatureEnseignant(null);
+        avenant.setDateDepotEnseignant(null);
+        avenant.setDateSignatureTuteur(null);
+        avenant.setDateDepotTuteur(null);
+        avenant.setDateSignatureSignataire(null);
+        avenant.setDateDepotSignataire(null);
+        avenant.setDateSignatureViseur(null);
+        avenant.setDateDepotViseur(null);
+    }
+
+    /**
+     * Remet à zéro les informations de signature d'un renvoi : le document renvoyé n'est plus signé.
+     */
+    private void resetSignatureInfos(Convention convention) {
+        if (convention.getDocumentId() == null) {
+            return;
+        }
+        convention.setDateActualisationSignature(null);
+        convention.setDateSignatureEtudiant(null);
+        convention.setDateDepotEtudiant(null);
+        convention.setDateSignatureEnseignant(null);
+        convention.setDateDepotEnseignant(null);
+        convention.setDateSignatureTuteur(null);
+        convention.setDateDepotTuteur(null);
+        convention.setDateSignatureSignataire(null);
+        convention.setDateDepotSignataire(null);
+        convention.setDateSignatureViseur(null);
+        convention.setDateDepotViseur(null);
     }
 
     public List<Historique> getHistorique(String documentId, List<CentreGestionSignataire> profils) {
