@@ -583,15 +583,8 @@ public class  ConventionController {
     @PostMapping("/signature-electronique")
     @Secure(fonctions = {AppFonctionEnum.CONVENTION}, droits = {DroitEnum.VALIDATION})
     public int envoiSignatureElectroniqueMultiple(@RequestBody IdsListDto idsListDto) {
-        // permet d'ajouter l'utilisateur courant comme Expéditeur de la convention
-        idsListDto.getIds().forEach(id->{
-                    Convention convention = conventionJpaRepository.findById(id).orElse(null);
-                    assert convention != null;
-                    convention.setLoginEnvoiSignature(Objects.requireNonNull(ServiceContext.getUtilisateur()).getLogin());
-                    conventionJpaRepository.save(convention);
-                });
-
-        return signatureService.upload(idsListDto, false);
+        // L'utilisateur courant est enregistré comme expéditeur, mais seulement si l'envoi réussit
+        return signatureService.upload(idsListDto, false, Objects.requireNonNull(ServiceContext.getUtilisateur()).getLogin());
     }
 
     @PostMapping("/{id}/controle-signature-electronique")

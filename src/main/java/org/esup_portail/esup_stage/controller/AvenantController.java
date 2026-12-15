@@ -140,6 +140,10 @@ public class AvenantController {
         if (avenant == null) {
             throw new AppException(HttpStatus.NOT_FOUND, "Avenant non trouvée");
         }
+        // La dévalidation n'est possible que tant que la signature électronique n'est pas terminée
+        if (avenant.isAllSignedDateSetted()) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "L'avenant a été signé : sa validation ne peut plus être annulée");
+        }
         avenant.setValidationAvenant(false);
         avenant.setDateValidation(null);
         return AvenantResponseDto.from(avenantJpaRepository.saveAndFlush(avenant));
@@ -305,13 +309,8 @@ public class AvenantController {
     @PostMapping("/signature-electronique")
     @Secure(fonctions = {AppFonctionEnum.AVENANT}, droits = {DroitEnum.VALIDATION}, forbiddenEtu = true)
     public int envoiSignatureElectroniqueMultiple(@RequestBody IdsListDto idsListDto) {
-        idsListDto.getIds().forEach(id->{
-            Avenant avenant = avenantJpaRepository.findById(id).orElse(null);
-            assert avenant != null;
-            avenant.setLoginEnvoiSignature(Objects.requireNonNull(ServiceContext.getUtilisateur()).getLogin());
-            avenantJpaRepository.save(avenant);
-        });
-        return signatureService.upload(idsListDto, true);
+        // L'utilisateur courant est enregistré comme expéditeur, mais seulement si l'envoi réussit
+        return signatureService.upload(idsListDto, true, Objects.requireNonNull(ServiceContext.getUtilisateur()).getLogin());
     }
 
     @PostMapping("/{id}/controle-signature-electronique")

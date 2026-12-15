@@ -6,6 +6,8 @@ import org.esup_portail.esup_stage.docaposte.DocaposteClient;
 import org.esup_portail.esup_stage.dto.IdsListDto;
 import org.esup_portail.esup_stage.dto.ResponseDto;
 import org.esup_portail.esup_stage.enums.AppSignatureEnum;
+import org.esup_portail.esup_stage.exception.AppException;
+import org.esup_portail.esup_stage.model.Avenant;
 import org.esup_portail.esup_stage.model.CentreGestion;
 import org.esup_portail.esup_stage.model.Convention;
 import org.esup_portail.esup_stage.model.Etudiant;
@@ -34,6 +36,7 @@ import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -68,6 +71,9 @@ class SignatureServiceUploadTest {
     // Pour introspection des requêtes envoyées via WebClient pendant le test ESUPSIGNATURE
     private final List<String> httpTrace = new CopyOnWriteArrayList<>();
 
+    // Corps renvoyé par le webhook de création (identifiant du document dans l'application de signature)
+    private String postResponseBody = "DOC-ESUP-001";
+
     @BeforeEach
     void setup() {
         // Mocks
@@ -97,12 +103,11 @@ class SignatureServiceUploadTest {
             httpTrace.add(method + " " + url);
 
             if ("POST".equals(method)) {
-                // Retourne un body "DOC-ESUP-001"
-                String body = "DOC-ESUP-001";
+                // Retourne l'identifiant de document fourni par l'application de signature
                 ClientResponse resp = ClientResponse
                         .create(HttpStatus.OK)
                         .header(HttpHeaders.CONTENT_TYPE, "text/plain; charset=UTF-8")
-                        .body("DOC-ESUP-001")
+                        .body(postResponseBody)
                         .build();
                 return Mono.just(resp);
             } else if ("DELETE".equals(method)) {
@@ -224,5 +229,91 @@ class SignatureServiceUploadTest {
 
         // Contrôles amont effectués
         verify(conventionService).controleEmailTelephone(conv);
+    }
+
+    // ---------------------- AVENANTS ----------------------
+
+    private Avenant makeAvenant(int id, String loginEnvoiSignature, String documentId) {
+        Avenant avenant = new Avenant();
+        avenant.setId(id);
+        avenant.setConvention(makeConvention(1, false, "WF-001"));
+        avenant.setLoginEnvoiSignature(loginEnvoiSignature);
+        avenant.setDocumentId(documentId);
+        return avenant;
+    }
+
+    @Test
+    void upload_avenant_Docaposte_enregistreExpediteurEtMarqueEnvoye() {
+        when(signatureProperties.getAppSignatureType()).thenReturn(AppSignatureEnum.DOCAPOSTE);
+        Avenant avenant = makeAvenant(5, "ancien.login", null);
+        when(avenantRepo.findById(5)).thenReturn(avenant);
+        doAnswer(inv -> {
+            Avenant a = inv.getArgument(1);
+            a.setDocumentId("DOC-DP-005");
+            a.setDateEnvoiSignature(new Date());
+            return null;
+        }).when(docaposteClient).upload(any(Convention.class), eq(avenant));
+
+        int count = service.upload(makeIdsDto(5), true, "nouveau.login");
+
+        assertThat(count).isEqualTo(1);
+        assertThat(avenant.getLoginEnvoiSignature()).isEqualTo("nouveau.login");
+        assertThat(avenant.getDateEnvoiSignature()).isNotNull();
+        assertThat(avenant.getDocumentId()).isEqualTo("DOC-DP-005");
+    }
+
+    @Test
+    void upload_avenant_Docaposte_echecConserveAncienExpediteurEtRemonteUnMessageClair() {
+        when(signatureProperties.getAppSignatureType()).thenReturn(AppSignatureEnum.DOCAPOSTE);
+        Avenant avenant = makeAvenant(6, "ancien.login", "OLD-DOC");
+        when(avenantRepo.findById(6)).thenReturn(avenant);
+        doThrow(new IllegalStateException("service indisponible"))
+                .when(docaposteClient).upload(any(Convention.class), eq(avenant));
+
+        AppException exception = assertThrows(AppException.class,
+                () -> service.upload(makeIdsDto(6), true, "nouveau.login"));
+
+        // Message clair, qui nomme l'avenant et indique que le renvoi reste possible
+        assertThat(exception.getHttpStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(exception.getMessage()).contains("l'avenant 6").contains("réessayer");
+        // L'ancien expéditeur est rétabli et l'avenant n'est pas marqué comme envoyé
+        assertThat(avenant.getLoginEnvoiSignature()).isEqualTo("ancien.login");
+        assertThat(avenant.getDateEnvoiSignature()).isNull();
+        assertThat(avenant.getDocumentId()).isEqualTo("OLD-DOC");
+    }
+
+    @Test
+    void upload_avenant_EsupSignature_ok_marqueEnvoye() {
+        when(signatureProperties.getAppSignatureType()).thenReturn(AppSignatureEnum.ESUPSIGNATURE);
+        when(signatureProperties.getWebhook().getUri()).thenReturn("http://webhook/esup/create");
+        when(signatureProperties.getWebhook().getToken()).thenReturn("TOKEN123");
+        Avenant avenant = makeAvenant(7, "ancien.login", null);
+        when(avenantRepo.findById(7)).thenReturn(avenant);
+
+        int count = service.upload(makeIdsDto(7), true, "nouveau.login");
+
+        assertThat(count).isEqualTo(1);
+        assertThat(avenant.getDocumentId()).isEqualTo("DOC-ESUP-001");
+        assertThat(avenant.getDateEnvoiSignature()).isNotNull();
+        assertThat(avenant.getLoginEnvoiSignature()).isEqualTo("nouveau.login");
+        assertThat(httpTrace).anyMatch(s -> s.startsWith("POST ") && s.contains("avenantid=7"));
+    }
+
+    @Test
+    void upload_avenant_EsupSignature_sansIdentifiantDocument_neMarquePasEnvoye() {
+        when(signatureProperties.getAppSignatureType()).thenReturn(AppSignatureEnum.ESUPSIGNATURE);
+        when(signatureProperties.getWebhook().getUri()).thenReturn("http://webhook/esup/create");
+        when(signatureProperties.getWebhook().getToken()).thenReturn("TOKEN123");
+        postResponseBody = "";
+        Avenant avenant = makeAvenant(8, "ancien.login", null);
+        when(avenantRepo.findById(8)).thenReturn(avenant);
+
+        AppException exception = assertThrows(AppException.class,
+                () -> service.upload(makeIdsDto(8), true, "nouveau.login"));
+
+        assertThat(exception.getMessage()).contains("identifiant de document");
+        assertThat(avenant.getDateEnvoiSignature()).isNull();
+        assertThat(avenant.getDocumentId()).isNull();
+        assertThat(avenant.getLoginEnvoiSignature()).isEqualTo("ancien.login");
     }
 }

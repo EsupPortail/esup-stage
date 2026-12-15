@@ -217,6 +217,16 @@ public class SignatureService {
     }
 
     public int upload(IdsListDto idsListDto, boolean isAvenant) {
+        return upload(idsListDto, isAvenant, null);
+    }
+
+    /**
+     * Envoi en signature électronique d'une liste de conventions ou d'avenants.
+     *
+     * @param loginEnvoiSignature login de l'expéditeur ; il n'est conservé que si l'envoi réussit
+     *                            (null : l'expéditeur n'est pas géré par cette méthode)
+     */
+    public int upload(IdsListDto idsListDto, boolean isAvenant, String loginEnvoiSignature) {
         logger.debug("----------------------------------| Envoi en signature de {} {} |----------------------------------", idsListDto.getIds().size(), isAvenant ? "avenants" : "conventions");
         AppSignatureEnum appSignature = signatureProperties.getAppSignatureType();
         if (appSignature == null) {
@@ -244,7 +254,19 @@ public class SignatureService {
             if (!controles.getError().isEmpty()) {
                 continue;
             }
+            // Expéditeur précédent, conservé pour pouvoir le restaurer si l'envoi échoue
+            String ancienLoginEnvoiSignature = isAvenant ? avenant.getLoginEnvoiSignature() : convention.getLoginEnvoiSignature();
             try{
+                if (loginEnvoiSignature != null) {
+                    // L'expéditeur doit être connu avant l'envoi : il est ajouté comme observateur du parapheur
+                    if (isAvenant) {
+                        avenant.setLoginEnvoiSignature(loginEnvoiSignature);
+                        avenantJpaRepository.saveAndFlush(avenant);
+                    } else {
+                        convention.setLoginEnvoiSignature(loginEnvoiSignature);
+                        conventionJpaRepository.saveAndFlush(convention);
+                    }
+                }
                 switch (appSignature) {
                     case DOCAPOSTE:
                         logger.debug(" - Envoi de la convention {} dans Docaposte", convention.getId());
@@ -259,71 +281,103 @@ public class SignatureService {
                                 .retrieve()
                                 .bodyToMono(String.class)
                                 .block();
-                        if (documentId != null) {
-                            String previousDocumentId = isAvenant ? avenant.getDocumentId() : convention.getDocumentId();
-                            if (previousDocumentId != null) {
-                                // Pour ESUP-Signature, on supprime l'ancien avant de renseigner le nouveau
-                                if (appSignature == AppSignatureEnum.ESUPSIGNATURE) {
-                                    webClient.delete()
-                                            .uri(signatureProperties.getEsupsignature().getUri() + "/signrequests/soft/" + previousDocumentId)
-                                            .retrieve()
-                                            .bodyToMono(String.class)
-                                            .block();
-                                }
-                                // remet à 0 les informations de signature
-                                if(isAvenant){
-                                    avenant.setDateActualisationSignature(null);
-                                    avenant.setDateSignatureEtudiant(null);
-                                    avenant.setDateDepotEtudiant(null);
-                                    avenant.setDateSignatureEnseignant(null);
-                                    avenant.setDateDepotEnseignant(null);
-                                    avenant.setDateSignatureTuteur(null);
-                                    avenant.setDateDepotTuteur(null);
-                                    avenant.setDateSignatureSignataire(null);
-                                    avenant.setDateDepotSignataire(null);
-                                    avenant.setDateSignatureViseur(null);
-                                    avenant.setDateDepotViseur(null);
-                                }else{
-                                    convention.setDateActualisationSignature(null);
-                                    convention.setDateSignatureEtudiant(null);
-                                    convention.setDateDepotEtudiant(null);
-                                    convention.setDateSignatureEnseignant(null);
-                                    convention.setDateDepotEnseignant(null);
-                                    convention.setDateSignatureTuteur(null);
-                                    convention.setDateDepotTuteur(null);
-                                    convention.setDateSignatureSignataire(null);
-                                    convention.setDateDepotSignataire(null);
-                                    convention.setDateSignatureViseur(null);
-                                    convention.setDateDepotViseur(null);
-                                }
+                        if (documentId == null || documentId.isBlank()) {
+                            // Sans identifiant de document, l'envoi n'a pas abouti : rien ne doit être marqué comme envoyé
+                            throw new AppException(HttpStatus.INTERNAL_SERVER_ERROR, "L'application de signature n'a pas retourné d'identifiant de document : l'envoi en signature n'a pas abouti");
+                        }
+                        String previousDocumentId = isAvenant ? avenant.getDocumentId() : convention.getDocumentId();
+                        if (previousDocumentId != null) {
+                            // Pour ESUP-Signature, on supprime l'ancien avant de renseigner le nouveau
+                            if (appSignature == AppSignatureEnum.ESUPSIGNATURE) {
+                                webClient.delete()
+                                        .uri(signatureProperties.getEsupsignature().getUri() + "/signrequests/soft/" + previousDocumentId)
+                                        .retrieve()
+                                        .bodyToMono(String.class)
+                                        .block();
                             }
-                            if (isAvenant) {
-                                avenant.setDateEnvoiSignature(new Date());
-                                avenant.setDocumentId(documentId);
-                                avenantJpaRepository.saveAndFlush(avenant);
-                            } else {
-                                convention.setDateEnvoiSignature(new Date());
-                                convention.setDocumentId(documentId);
-                                conventionJpaRepository.saveAndFlush(convention);
+                            // remet à 0 les informations de signature
+                            if(isAvenant){
+                                avenant.setDateActualisationSignature(null);
+                                avenant.setDateSignatureEtudiant(null);
+                                avenant.setDateDepotEtudiant(null);
+                                avenant.setDateSignatureEnseignant(null);
+                                avenant.setDateDepotEnseignant(null);
+                                avenant.setDateSignatureTuteur(null);
+                                avenant.setDateDepotTuteur(null);
+                                avenant.setDateSignatureSignataire(null);
+                                avenant.setDateDepotSignataire(null);
+                                avenant.setDateSignatureViseur(null);
+                                avenant.setDateDepotViseur(null);
+                            }else{
+                                convention.setDateActualisationSignature(null);
+                                convention.setDateSignatureEtudiant(null);
+                                convention.setDateDepotEtudiant(null);
+                                convention.setDateSignatureEnseignant(null);
+                                convention.setDateDepotEnseignant(null);
+                                convention.setDateSignatureTuteur(null);
+                                convention.setDateDepotTuteur(null);
+                                convention.setDateSignatureSignataire(null);
+                                convention.setDateDepotSignataire(null);
+                                convention.setDateSignatureViseur(null);
+                                convention.setDateDepotViseur(null);
                             }
                         }
-                        if(documentId!=null){
-                            if(avenant!=null)
-                                logger.info("Avenant de la convention {} envoyé à L'application de signature avec le documentId : {}", convention.getId() , documentId);
-                            else
-                                logger.info("Document de la convention {} envoyé à L'application de signature avec avec le documentId : {}", convention.getId() , documentId);
+                        if (isAvenant) {
+                            avenant.setDateEnvoiSignature(new Date());
+                            avenant.setDocumentId(documentId);
+                            avenantJpaRepository.saveAndFlush(avenant);
+                            logger.info("Avenant de la convention {} envoyé à L'application de signature avec le documentId : {}", convention.getId(), documentId);
+                        } else {
+                            convention.setDateEnvoiSignature(new Date());
+                            convention.setDocumentId(documentId);
+                            conventionJpaRepository.saveAndFlush(convention);
+                            logger.info("Document de la convention {} envoyé à L'application de signature avec le documentId : {}", convention.getId(), documentId);
                         }
                         break;
                 }
                 count++;
             }catch(Exception e){
-                logger.error("Une erreur est survenue lors du traitement de la convention {} : {}",id,e);
-                throw new AppException(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur lors de l'envoi en signature de la convention " + id);
+                if (loginEnvoiSignature != null && !Objects.equals(ancienLoginEnvoiSignature, loginEnvoiSignature)) {
+                    restaurerLoginEnvoiSignature(convention, avenant, ancienLoginEnvoiSignature, isAvenant);
+                }
+                throw echecEnvoi(id, isAvenant, e);
             }
 
         }
         logger.debug("----------------------------------| Fin de l'envoie en signature |----------------------------------");
         return count;
+    }
+
+    /**
+     * Rétablit l'expéditeur précédent après un envoi échoué : le renvoi n'a pas abouti,
+     * le nom de la personne qui avait envoyé ne doit pas être remplacé.
+     */
+    private void restaurerLoginEnvoiSignature(Convention convention, Avenant avenant, String ancienLoginEnvoiSignature, boolean isAvenant) {
+        try {
+            if (isAvenant) {
+                avenant.setLoginEnvoiSignature(ancienLoginEnvoiSignature);
+                avenantJpaRepository.saveAndFlush(avenant);
+            } else {
+                convention.setLoginEnvoiSignature(ancienLoginEnvoiSignature);
+                conventionJpaRepository.saveAndFlush(convention);
+            }
+        } catch (Exception e) {
+            logger.error("Impossible de rétablir l'expéditeur précédent ({}) après l'échec de l'envoi en signature", ancienLoginEnvoiSignature, e);
+        }
+    }
+
+    /**
+     * Construit l'erreur remontée à l'utilisateur quand un envoi en signature échoue.
+     * Le message métier d'une {@link AppException} est conservé tel quel.
+     */
+    private AppException echecEnvoi(int id, boolean isAvenant, Exception e) {
+        String libelle = isAvenant ? "l'avenant " : "la convention ";
+        logger.error("Une erreur est survenue lors de l'envoi en signature de {}{} : {}", libelle, id, e.getMessage(), e);
+        if (e instanceof AppException appException) {
+            return appException;
+        }
+        return new AppException(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Erreur lors de l'envoi en signature de " + libelle + id + " : l'envoi n'a pas abouti, vous pouvez réessayer.");
     }
 
     public void updateHistorique(Convention convention) {
