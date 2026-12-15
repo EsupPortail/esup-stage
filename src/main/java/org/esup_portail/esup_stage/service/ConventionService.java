@@ -365,10 +365,12 @@ public class ConventionService {
     }
 
     private boolean isPersonnelDuCentre(Convention convention, Utilisateur utilisateur) {
+        List<String> identifiants = UtilisateurHelper.getIdentifiantsPersonnel(utilisateur);
         return convention.getCentreGestion() != null
                 && convention.getCentreGestion().getPersonnels() != null
+                && !identifiants.isEmpty()
                 && convention.getCentreGestion().getPersonnels().stream()
-                .anyMatch(p -> p.getUidPersonnel().equalsIgnoreCase(utilisateur.getUid()));
+                .anyMatch(p -> p.getUidPersonnel() != null && identifiants.contains(p.getUidPersonnel().toLowerCase()));
     }
 
     /**

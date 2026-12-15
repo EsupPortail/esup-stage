@@ -26,5 +26,6 @@ public interface PersonnelCentreGestionJpaRepository extends JpaRepository<Perso
     @Query("DELETE FROM PersonnelCentreGestion p WHERE p.centreGestion.id = :id")
     void deletePersonnelsByCentreId(@Param("id") int id);
 
-    Collection<PersonnelCentreGestion> findByUidPersonnel(String uid);
+    @Query("SELECT p FROM PersonnelCentreGestion p WHERE LOWER(p.uidPersonnel) IN :identifiants")
+    Collection<PersonnelCentreGestion> findByUidPersonnelIn(@Param("identifiants") Collection<String> identifiants);
 }

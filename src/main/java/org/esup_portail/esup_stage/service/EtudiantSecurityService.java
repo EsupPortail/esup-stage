@@ -73,11 +73,12 @@ public class EtudiantSecurityService {
     }
 
     public List<Integer> getIdsCentresGestionUtilisateur(Utilisateur utilisateur) {
-        if (utilisateur == null || utilisateur.getUid() == null) {
+        List<String> identifiants = UtilisateurHelper.getIdentifiantsPersonnel(utilisateur);
+        if (identifiants.isEmpty()) {
             return List.of();
         }
 
-        return personnelCentreGestionJpaRepository.findByUidPersonnel(utilisateur.getUid()).stream()
+        return personnelCentreGestionJpaRepository.findByUidPersonnelIn(identifiants).stream()
                 .map(PersonnelCentreGestion::getCentreGestion)
                 .filter(Objects::nonNull)
                 .map(CentreGestion::getId)

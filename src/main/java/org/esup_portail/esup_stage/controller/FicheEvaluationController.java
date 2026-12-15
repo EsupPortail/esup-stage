@@ -23,8 +23,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Objects;
-import java.util.stream.Stream;
 
 @ApiController
 @RequestMapping("/ficheEvaluation")
@@ -123,12 +121,7 @@ public class FicheEvaluationController {
     }
 
     private List<String> getUserIdentifiers(Utilisateur utilisateur) {
-        return Stream.of(utilisateur.getUid(), utilisateur.getLogin())
-                .filter(Objects::nonNull)
-                .filter(value -> !value.isBlank())
-                .map(String::toLowerCase)
-                .distinct()
-                .toList();
+        return UtilisateurHelper.getIdentifiantsPersonnel(utilisateur);
     }
 
     @PutMapping("/saveAndValidateFicheEtudiant/{id}")

@@ -94,8 +94,8 @@ public interface ConventionJpaRepository extends JpaRepository<Convention, Integ
     @Query("SELECT c FROM Convention c WHERE c.annee = :annee AND c.validationCreation = TRUE AND c.validationConvention = FALSE")
     List<Convention> getConventionEnAttenteGestionnaire(@Param("annee") String annee);
 
-    @Query("SELECT c FROM Convention c JOIN c.centreGestion cg JOIN cg.personnels p WHERE c.annee = :annee AND p.uidPersonnel = :userUid AND c.validationCreation = TRUE AND c.validationConvention = FALSE")
-    List<Convention> getConventionEnAttenteGestionnaire(@Param("annee") String annee, @Param("userUid") String userUid);
+    @Query("SELECT c FROM Convention c JOIN c.centreGestion cg JOIN cg.personnels p WHERE c.annee = :annee AND LOWER(p.uidPersonnel) IN :identifiants AND c.validationCreation = TRUE AND c.validationConvention = FALSE")
+    List<Convention> getConventionEnAttenteGestionnaire(@Param("annee") String annee, @Param("identifiants") Collection<String> identifiants);
 
     @Query("SELECT c FROM Convention c WHERE c.annee = :annee AND c.enseignant.uidEnseignant = :userUid AND c.validationCreation = TRUE AND c.validationPedagogique = FALSE")
     List<Convention> getConventionEnAttenteEnseignant(@Param("annee") String annee, @Param("userUid") String userUid);
@@ -106,8 +106,8 @@ public interface ConventionJpaRepository extends JpaRepository<Convention, Integ
     @Query("SELECT COUNT(c.id) FROM Convention c WHERE c.centreGestion.id = :idCentreGestion AND c.etape.id.code = :codeEtape AND c.etape.id.codeVersionEtape = :codeVersionEtape")
     Long countConventionRattacheEtape(@Param("idCentreGestion") int idCentreGestion, @Param("codeEtape") String codeEtape, @Param("codeVersionEtape") String codeVersionEtape);
 
-    @Query("SELECT DISTINCT(c.annee) FROM Convention c JOIN c.centreGestion cg JOIN cg.personnels p WHERE p.uidPersonnel = :uid AND c.creationEnMasse = FALSE ORDER BY c.annee")
-    List<String> getGestionnaireAnnees(@Param("uid") String uid);
+    @Query("SELECT DISTINCT(c.annee) FROM Convention c JOIN c.centreGestion cg JOIN cg.personnels p WHERE LOWER(p.uidPersonnel) IN :identifiants AND c.creationEnMasse = FALSE ORDER BY c.annee")
+    List<String> getGestionnaireAnnees(@Param("identifiants") Collection<String> identifiants);
 
     @Query("SELECT DISTINCT(c.annee) FROM Convention c WHERE c.enseignant.uidEnseignant = :uid AND c.creationEnMasse = FALSE ORDER BY c.annee")
     List<String> getEnseignantAnnees(@Param("uid") String uid);
