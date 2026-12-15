@@ -69,9 +69,14 @@ export class SignatureElectroniqueViewComponent implements OnInit {
 
   getNomPrenomEnvoiSignature(): void {
     if (this.avenant.loginEnvoiSignature) {
-      this.userService.findOneByLogin(this.avenant.loginEnvoiSignature).subscribe((response: any) => {
+      // Endpoint accessible à tous les rôles ayant la lecture des conventions, comme pour la convention
+      this.userService.getPersonneByLogin(this.avenant.loginEnvoiSignature).subscribe((response: any) => {
         if (response) {
-          this.NomPrenomEnvoiSignature = response.nom + ' ' + response.prenom;
+          if (response.nom == null || response.prenom == null) {
+            this.NomPrenomEnvoiSignature = '';
+          } else {
+            this.NomPrenomEnvoiSignature = response.nom + ' ' + response.prenom;
+          }
         }
       });
     }
