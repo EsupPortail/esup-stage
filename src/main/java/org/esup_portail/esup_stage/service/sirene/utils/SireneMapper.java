@@ -48,17 +48,12 @@ public class SireneMapper {
         applyAddressMapping(structure, etablissement.getAdresse(), false);
 
         // NAF
-        String naf25 = null;
-
-        if (notBlank(etablissement.getNaf_n5())) {
-            naf25 = etablissement.getNaf_n5();
-        }
-        else if (etablissement.getUniteLegale() != null
-                && notBlank(etablissement.getUniteLegale().getActivitePrincipaleNAF25UniteLegale())) {
-            naf25 = etablissement.getUniteLegale().getActivitePrincipaleNAF25UniteLegale();
+        String naf25 = naf25Etablissement(etablissement);
+        if (naf25 == null) {
+            naf25 = naf25UniteLegale(etablissement.getUniteLegale());
         }
 
-        if (notBlank(naf25) && !naf25.equalsIgnoreCase("[ND]")) {
+        if (naf25 != null) {
             structure.setNafN5(nafN5JpaRepository.findByCode(naf25));
             if (structure.getNafN5() != null) {
                 structure.setActivitePrincipale(structure.getNafN5().getLibelle());
@@ -93,6 +88,44 @@ public class SireneMapper {
         }
 
         return structure;
+    }
+
+    /**
+     * Code NAF 2025 de l'établissement.
+     * Les champs activitePrincipaleNAF25* de l'API Sirene sont temporaires : l'Insee les supprime les 5 et 6 janvier 2027.
+     * Le code NAF 2025 passe alors dans les champs habituels, avec la nomenclature "NAF25".
+     */
+    private String naf25Etablissement(SirenResponse.EtablissementSiren etablissement) {
+        if (codeConnu(etablissement.getNaf_n5())) {
+            return etablissement.getNaf_n5();
+        }
+        if (etablissement.getPeriodesEtablissement() == null) {
+            return null;
+        }
+        return etablissement.getPeriodesEtablissement().stream()
+                .filter(p -> p.getDateFin() == null)
+                .filter(p -> "NAF25".equals(p.getNomenclatureActivitePrincipaleEtablissement()))
+                .map(SirenResponse.EtablissementSiren.PeriodeEtablissement::getActivitePrincipaleEtablissement)
+                .filter(this::codeConnu)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String naf25UniteLegale(SirenResponse.EtablissementSiren.UniteLegale uniteLegale) {
+        if (uniteLegale == null) {
+            return null;
+        }
+        if (codeConnu(uniteLegale.getActivitePrincipaleNAF25UniteLegale())) {
+            return uniteLegale.getActivitePrincipaleNAF25UniteLegale();
+        }
+        return "NAF25".equals(uniteLegale.getNomenclatureActivitePrincipaleUniteLegale())
+                && codeConnu(uniteLegale.getActivitePrincipaleUniteLegale())
+                ? uniteLegale.getActivitePrincipaleUniteLegale()
+                : null;
+    }
+
+    private boolean codeConnu(String code) {
+        return notBlank(code) && !code.equalsIgnoreCase("[ND]");
     }
 
     public List<Structure> toStructureList(SirenResponse sirenResponse) {
@@ -185,8 +218,9 @@ public class SireneMapper {
         applyAddressMapping(structure, etablissement.getAdresse(), true);
 
         // --- NAF : ne remplacer que si on résout le code en base
-        if (etablissement.getUniteLegale() != null && notBlank(etablissement.getNaf_n5())) {
-            var naf = nafN5JpaRepository.findByCode(etablissement.getNaf_n5());
+        String naf25 = naf25Etablissement(etablissement);
+        if (etablissement.getUniteLegale() != null && naf25 != null) {
+            var naf = nafN5JpaRepository.findByCode(naf25);
             if (naf != null) {
                 structure.setNafN5(naf);
                 if (notBlank(naf.getLibelle())) {
