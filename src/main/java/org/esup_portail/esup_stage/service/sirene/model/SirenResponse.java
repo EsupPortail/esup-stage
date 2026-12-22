@@ -74,6 +74,12 @@ public class SirenResponse {
             @JsonProperty("activitePrincipaleNAF25UniteLegale")
             private String activitePrincipaleNAF25UniteLegale;
 
+            @JsonProperty("activitePrincipaleUniteLegale")
+            private String activitePrincipaleUniteLegale;
+
+            @JsonProperty("nomenclatureActivitePrincipaleUniteLegale")
+            private String nomenclatureActivitePrincipaleUniteLegale;
+
             @JsonProperty("nomUniteLegale")
             private String nomUniteLegale;
 
@@ -150,6 +156,12 @@ public class SirenResponse {
 
             @JsonProperty("denominationUsuelleEtablissement")
             private String denominationUsuelleEtablissement;
+
+            @JsonProperty("activitePrincipaleEtablissement")
+            private String activitePrincipaleEtablissement;
+
+            @JsonProperty("nomenclatureActivitePrincipaleEtablissement")
+            private String nomenclatureActivitePrincipaleEtablissement;
         }
 
     }
